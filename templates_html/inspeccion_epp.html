@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ cab.codigo }}</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/fonts/Inter-Regular.woff2"); font-weight: 400; }
+  @font-face { font-family: "Inter"; src: url("assets/fonts/Inter-SemiBold.woff2"); font-weight: 600; }
+  @font-face { font-family: "Inter"; src: url("assets/fonts/Inter-Bold.woff2"); font-weight: 700; }
+  /* Formato horizontal (A4 apaisado), igual que el Excel FOR SEI 001 */
+  @page { size: A4 landscape; margin: 6mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Inter", "DejaVu Sans", Arial, sans-serif; font-size: 6.4pt; color: #111; margin: 0; line-height: 1.05; }
+  .hoja { page-break-after: always; }
+  .hoja:last-child { page-break-after: auto; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  td, th { border: 0.6pt solid #000; padding: 0.4mm 0.8mm; vertical-align: middle; overflow: hidden; }
+  .rojo { background: #c00000; color: #fff; }
+  .gris { background: #e7e6e6; }
+  .c { text-align: center; }
+  .b { font-weight: bold; }
+
+  /* encabezado */
+  .enc td { height: 13mm; }
+  .enc .titulo { font-size: 11pt; font-weight: bold; text-align: center; }
+  .enc .sub { font-size: 7pt; text-align: center; margin-top: 1mm; }
+  .enc img { max-height: 10mm; max-width: 100%; display: block; margin: 0 auto; }
+  .enc .meta { font-size: 6.4pt; line-height: 1.5; }
+
+  /* datos generales */
+  .datos { margin-top: 1.2mm; }
+  .datos td { height: 4mm; padding: 0.2mm 0.8mm; }
+  .datos .lbl { font-weight: bold; background: #f2f2f2; white-space: nowrap; }
+  .datos .forma { font-size: 6pt; text-align: justify; vertical-align: top; }
+
+  /* grilla principal */
+  .grilla { margin-top: 1.2mm; }
+  .grilla .foto td.f { height: 12.5mm; padding: 0.3mm; text-align: center; }
+  .grilla .foto img { max-width: 100%; max-height: 11.8mm; display: block; margin: 0 auto; }
+  .grilla .desc td { height: 8.5mm; font-size: 5.2pt; text-align: center; line-height: 1.1; }
+  .grilla .cod td { height: 4.6mm; font-size: 5.6pt; font-weight: bold; text-align: center; }
+  .grilla .fila td { height: 4.25mm; font-size: 6pt; padding-top: 0; padding-bottom: 0; }
+  .grilla .fila td.q { text-align: center; font-weight: bold; font-size: 6.6pt; }
+  .grilla .fila td.diag { text-align: center; color: #888; }
+  .grilla .fila td.firma { padding: 0.1mm; text-align: center; }
+  .grilla .fila td.firma img { max-height: 4mm; max-width: 100%; }
+  .grilla .fila td.nom { white-space: nowrap; text-overflow: ellipsis; }
+  .grilla .fila td.obs { font-size: 5.2pt; line-height: 1.05; }
+  .grilla .tot td { height: 4.8mm; font-weight: bold; text-align: center; background: #f2f2f2; }
+  .vert-lbl { font-size: 5.6pt; font-weight: bold; }
+
+  /* pie */
+  .pie { margin-top: 1.6mm; }
+  .pie td { vertical-align: top; }
+  .legal { font-size: 5.4pt; text-align: justify; line-height: 1.2; border: none; padding-right: 2mm; }
+  .legal p { margin: 0 0 0.8mm 0; }
+  .legal .nota { font-weight: bold; }
+  .fir td { height: 4.5mm; font-size: 6pt; }
+  .fir td.img { height: 10mm; text-align: center; padding: 0.3mm; }
+  .fir td.img img { max-height: 9.4mm; max-width: 100%; }
+  .fir th { font-size: 6pt; background: #f2f2f2; }
+  .hoja-n { text-align: right; font-size: 5.6pt; margin-top: 0.6mm; color: #444; }
+</style>
+</head>
+<body>
+{% for h in hojas %}
+<div class="hoja">
+
+  <!-- ENCABEZADO -->
+  <table class="enc">
+    <colgroup><col style="width:17%"><col style="width:56%"><col style="width:13%"><col style="width:14%"></colgroup>
+    <tr>
+      <td>{% if logo_sedemi %}<img src="{{ logo_sedemi }}">{% endif %}</td>
+      <td>
+        <div class="titulo">INSPECCIÓN PARA EL CAMBIO DE EPP´S Y ROPA DE TRABAJO</div>
+        <div class="sub">FOR SEI 001 &nbsp;&nbsp; VER: 10 &nbsp;&nbsp; FECHA 19 07 24</div>
+      </td>
+      <td class="meta">
+        <b>N°:</b> {{ cab.codigo }}<br>
+        <b>Hoja:</b> {{ h.numero }} de {{ total_hojas }}
+      </td>
+      <td>{% if logo_sig %}<img src="{{ logo_sig }}">{% endif %}</td>
+    </tr>
+  </table>
+
+  <!-- DATOS GENERALES -->
+  <table class="datos">
+    <colgroup>
+      <col style="width:12%"><col style="width:22%">
+      <col style="width:8%"><col style="width:16%">
+      <col style="width:9%"><col style="width:33%">
+    </colgroup>
+    <tr>
+      <td class="lbl">PROYECTO/EMPRESA:</td>
+      <td colspan="3">{{ cab.proyecto }}{% if cab.proyecto and cab.empresa %} / {% endif %}{{ cab.empresa }}</td>
+      <td class="lbl">LUGAR:</td>
+      <td>{{ cab.lugar }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">ÁREA:</td>
+      <td colspan="3">{{ cab.area }}</td>
+      <td class="lbl" rowspan="4" style="vertical-align:top; white-space:normal">FORMA DE INSPECCIÓN:</td>
+      <td class="forma" rowspan="4">
+        Para el llenado del presente formato, se deberá marcar los campos de EPP´S que requieren cambio con la
+        cantidad necesaria caso contrario cerrar el espacio con una diagonal, previo a inspección y verificación de
+        las condiciones que presente el EPP y ropa de trabajo si cumple con el criterio para ser cambiado.
+      </td>
+    </tr>
+    <tr>
+      <td class="lbl">DIMENSIÓN:</td><td>{{ cab.dimension }}</td>
+      <td class="lbl">ACTIVIDAD:</td><td>{{ cab.actividad }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">FECHA:</td><td>{{ cab.fecha }}</td>
+      <td class="lbl">C. COSTOS:</td><td>{{ cab.c_costos }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">RESPONSABLE:</td><td>{{ cab.responsable }}</td>
+      <td class="lbl">C. GASTOS:</td><td>{{ cab.c_gastos }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">SUPERVISOR:</td><td colspan="5">{{ cab.supervisor }}</td>
+    </tr>
+  </table>
+
+  <!-- GRILLA EPP x COLABORADORES -->
+  <table class="grilla">
+    <colgroup>
+      <col style="width:6mm"><col style="width:15mm"><col style="width:42mm"><col style="width:30mm">
+      {% for i in range(epp_cols) %}<col>{% endfor %}
+      <col style="width:24mm"><col style="width:28mm">
+    </colgroup>
+
+    <tr class="foto">
+      <td colspan="4" rowspan="2" class="vert-lbl">DESCRIPCIÓN DEL ITEM:</td>
+      {% for e in h.epps %}
+        <td class="f">{% if e.foto %}<img src="{{ e.foto }}">{% else %}<span style="color:#999">FOTO</span>{% endif %}</td>
+      {% endfor %}
+      {% for i in range(h.epp_vacias) %}<td class="f"></td>{% endfor %}
+      <td rowspan="3" class="c b gris">FIRMA DEL COLABORADOR</td>
+      <td rowspan="3" class="c b gris">OBSERVACIONES</td>
+    </tr>
+    <tr class="desc">
+      {% for e in h.epps %}<td>{{ e.detalle }}</td>{% endfor %}
+      {% for i in range(h.epp_vacias) %}<td></td>{% endfor %}
+    </tr>
+    <tr class="cod">
+      <td class="gris">N°</td>
+      <td class="gris" style="font-size:5.2pt">CÓDIGO COLAB.</td>
+      <td class="gris">NOMBRE Y APELLIDO DEL COLABORADOR</td>
+      <td class="gris">CARGO O FUNCIÓN</td>
+      {% for e in h.epps %}<td class="rojo">{{ e.codigo }}</td>{% endfor %}
+      {% for i in range(h.epp_vacias) %}<td class="gris"></td>{% endfor %}
+    </tr>
+
+    {% for f in h.filas %}
+    <tr class="fila">
+      <td class="c">{{ f.num }}</td>
+      <td class="c">{{ f.codigo }}</td>
+      <td class="nom">{{ f.nombre }}</td>
+      <td class="nom">{{ f.cargo }}</td>
+      {% for q in f.celdas %}<td class="{{ 'diag' if q == '/' else 'q' }}">{{ q }}</td>{% endfor %}
+      {% for i in range(h.epp_vacias) %}<td class="diag">/</td>{% endfor %}
+      <td class="firma">{% if f.firma %}<img src="{{ f.firma }}">{% endif %}</td>
+      <td class="obs">{{ f.observaciones }}</td>
+    </tr>
+    {% endfor %}
+    {% for i in range(h.filas_vacias) %}
+    <tr class="fila">
+      <td class="c">{{ h.num_inicio + h.filas|length + i }}</td>
+      <td></td><td></td><td></td>
+      {% for j in range(epp_cols) %}<td class="diag">/</td>{% endfor %}
+      <td></td><td></td>
+    </tr>
+    {% endfor %}
+
+    <tr class="tot">
+      <td colspan="4">{{ h.etiqueta_total }}</td>
+      {% for t in h.totales %}<td>{{ t }}</td>{% endfor %}
+      {% for i in range(h.epp_vacias) %}<td>/</td>{% endfor %}
+      <td colspan="2"></td>
+    </tr>
+  </table>
+
+  <!-- BASE LEGAL + FIRMAS DE CIERRE (en todas las hojas, como el formato físico) -->
+  <table class="pie">
+    <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+    <tr>
+      <td class="legal">
+        <p><b>DECRETO 2393 REGLAMENTO DE SEGURIDAD Y SALUD DE LOS TRABAJADORES Y MEJORAMIENTO DEL MEDIO AMBIENTE DE TRABAJO.</b>
+          Art. 11.- OBLIGACIONES DE LOS EMPLEADORES. Literal 5) Entregar gratuitamente a sus trabajadores vestido adecuado
+          para el trabajo y los medios de protección personal y colectiva necesarios.
+          Art. 13.- OBLIGACIONES DE LOS TRABAJADORES. Literal 3) Usar correctamente los medios de protección personal y
+          colectiva proporcionados por la empresa y cuidar de su conservación.</p>
+        <p>• La utilización de los uniformes, la ropa de trabajo y EPP es obligatoria una vez que se haya hecho la entrega
+          formal y tendrá vigencia mientras el colaborador permanezca en la empresa.</p>
+        <p>• La ropa de trabajo y los EPP es propiedad de la empresa por lo tanto debe cuidarse, mantenerse limpio y no
+          debe ser utilizados fuera de la empresa.</p>
+        <p class="nota">Nota: Se deberá registrar la firma del responsable de la subcontratista para que se efectúe el cambio
+          del EPP y/o ropa de trabajo de su personal a cargo.</p>
+      </td>
+      <td style="border:none; padding:0">
+        <table class="fir">
+          <colgroup><col style="width:13%"><col style="width:29%"><col style="width:29%"><col style="width:29%"></colgroup>
+          <tr><td class="b">FECHA:</td>{% for f in firmas %}<td>{{ f.fecha or (cab.fecha if (f.nombre or f.firma) else '') }}</td>{% endfor %}</tr>
+          <tr><td class="b">NOMBRE:</td>{% for f in firmas %}<td>{{ f.nombre }}</td>{% endfor %}</tr>
+          <tr><td class="b">FIRMA:</td>{% for f in firmas %}<td class="img">{% if f.firma %}<img src="{{ f.firma }}">{% endif %}</td>{% endfor %}</tr>
+          <tr><th></th>{% for f in firmas %}<th>{{ f.titulo }}</th>{% endfor %}</tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+</div>
+{% endfor %}
+</body>
+</html>

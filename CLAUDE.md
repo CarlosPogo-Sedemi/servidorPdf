@@ -76,6 +76,13 @@ Endpoints:
   `assets/matriz_ast/jerarquia_medidas.json`; reglas y colores en `functions/geritra_config.py`. Incluye las hojas
   "REFERENCIAS GERITRA" (tablas y descripciones de la Guía, Pasos 1 a 37: índices, probabilidad, consecuencias,
   matriz y niveles de riesgo; ya no hay leyenda en la hoja principal) y "PERSONAS CON DISCAPACIDAD".
+- `POST /api/v1/generar-pdf-inspeccion-epp/` (`routers/epp_inspeccion.py` → `functions/epp_inspeccion_service.py`) —
+  PDF del FOR SEI 001 (Inspección para el cambio de EPP's y ropa de trabajo, A4 horizontal) desde
+  `templates_html/inspeccion_epp.html`. Pagina en hojas de `EPP_COLS_POR_HOJA` (12) columnas EPP x
+  `FILAS_POR_HOJA` (20) colaboradores; celdas vacías con "/". Fotos de EPP y firmas llegan en base64 y
+  se reducen con Pillow. Logos en `assets/epp/`.
+  Variante `POST /api/v1/generar-pdf-inspeccion-epp-sharepoint/`: recibe `{cabecera, colaboradores, cantidades, epps}` con los
+  ítems crudos de SharePoint (nombres internos de EPP_INSPECCION/_COL/_CANT); `desde_sharepoint()` los traduce. La usa el flujo EPP_FORSEI001_PDF. Prueba local: `python scripts/probar_inspeccion_epp.py . salida.pdf`.
 - `GET /api/v1/ping/` (`routers/utils.py`) — salud / keep-alive.
 
 ### Pipeline DOCX (la parte delicada)
