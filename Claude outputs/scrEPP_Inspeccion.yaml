@@ -1,0 +1,2099 @@
+Screens:
+  scrEPP_Inspeccion:
+    Properties:
+      Fill: =RGBA(244, 244, 244, 1)
+      OnVisible: |-
+        =Set(varInsGuardando, false);
+        Set(varInsGenerandoPdf, false);
+        If(
+            !varMatrizCompleta,
+            ClearCollect(
+                colMatriz,
+                Ungroup(
+                    ForAll(Distinct(EPP_CATALOGO, Title) As c, Filter(EPP_MATRIZ, Title = c.Value)),
+                    Value
+                )
+            );
+            Set(varMatrizCompleta, true)
+        );
+        If(
+            IsEmpty(colEstructura),
+            ClearCollect(
+                colEstructura,
+                ForAll(
+                    'ESTRUCTURA GENERAL' As p,
+                    {
+                        Codigo: Text(p.'Código Ekon'),
+                        Cedula: Text(p.Cédula),
+                        Nombre: Text(p.'Nombre Apellido'),
+                        Cargo: Text(p.Cargo),
+                        Empresa: Text(p.Empresa)
+                    }
+                )
+            )
+        );
+        Set(varInsID, Blank());
+        Set(varInsCodigo, "");
+        Set(varInsPdfUrl, "");
+        Set(varColExterno, false);
+        Set(varCompanyId, Blank());
+        Set(varCompaniaNombre, "");
+        Set(varCompaniaRuc, "");
+        Set(varProjectId, "");
+        Set(varNameProject, "");
+        Set(varStatusProject, "");
+        Set(varUegpId, "");
+        Set(varDimensionDescription, "");
+        Set(varActivityId, "");
+        Set(varActivityName, "");
+        Set(varActivityType, "");
+        Clear(colProyectosApi);
+        Clear(colDimensiones);
+        Clear(colActividadesApi);
+        Clear(colInsCol);
+        Clear(colInsDet);
+        Clear(colInsCod);
+        Clear(colInsCant);
+        Reset(cmbInsArea);
+        Reset(cmbInsEmpresa);
+        Reset(cmbInsGrupo);
+        Reset(cmbInsProyecto);
+        Reset(cmbInsDimension);
+        Reset(cmbInsAct);
+        Reset(txtInsLugar);
+        Reset(dteInsFecha);
+        Reset(txtInsCostos);
+        Reset(txtInsGastos);
+        Reset(txtInsResponsable);
+        Reset(txtInsSupervisor);
+        Reset(txtInsFirNomArea);
+        Reset(txtInsFirNomSeg);
+        Reset(txtInsFirNomSub);
+        ClearCollect(
+            colCompanias,
+            Table(
+                ParseJSON(
+                    ConsultarProyecto.Run(
+                        "",
+                        "",
+                        "COMPANIAS"
+                    ).respuestajson
+                )
+            )
+        );
+        Set(varInsPanel, false);
+        Set(varInsEditEPP, false)
+    Children:
+      - conMainIns:
+          Control: GroupContainer@1.5.0
+          Variant: AutoLayout
+          Properties:
+            Fill: =RGBA(244, 244, 244, 1)
+            Height: =Parent.Height
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutDirection: =LayoutDirection.Vertical
+            Width: =Parent.Width
+          Children:
+            - conHeaderIns:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  Fill: =RGBA(192, 0, 0, 1)
+                  FillPortions: =0
+                  Height: =If(nfMovil, 56, 64)
+                  LayoutAlignItems: =LayoutAlignItems.Center
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutGap: =8
+                  PaddingLeft: =6
+                  PaddingRight: =If(nfMovil, 8, 16)
+                Children:
+                  - icoVolverIns:
+                      Control: Classic/Icon@2.5.0
+                      Properties:
+                        Color: =RGBA(255, 255, 255, 1)
+                        Height: =40
+                        Icon: =Icon.ChevronLeft
+                        OnSelect: =Navigate(scrEPP_Inicio, ScreenTransition.UnCover)
+                        Width: =40
+                  - lblTituloIns:
+                      Control: Label@2.5.1
+                      Properties:
+                        Color: =RGBA(255, 255, 255, 1)
+                        FillPortions: =1
+                        FontWeight: =FontWeight.Bold
+                        Height: =52
+                        Size: =If(nfMovil, 11, 15)
+                        Text: =If(nfMovil, "Cambio de EPP", "INSPECCIÓN PARA EL CAMBIO DE EPP'S Y ROPA DE TRABAJO · FOR SEI 001")
+                  - btnPdfIns:
+                      Control: Classic/Button@2.2.0
+                      Properties:
+                        BorderColor: =RGBA(255, 255, 255, 1)
+                        BorderThickness: =1
+                        Color: =RGBA(255, 255, 255, 1)
+                        DisplayMode: =If(varInsGenerandoPdf || varInsGuardando, DisplayMode.Disabled, DisplayMode.Edit)
+                        Fill: =RGBA(192, 0, 0, 1)
+                        FontWeight: =FontWeight.Bold
+                        Height: =36
+                        HoverFill: =RGBA(170, 0, 0, 1)
+                        OnSelect: |-
+                          =Set(varInsGenerandoPdf, true);
+                          IfError(
+                              Set(varInsPdfUrl, EPP_FORSEI001_PDF.Run(varInsID).urlpdf);
+                              Notify("PDF generado.", NotificationType.Success);
+                              Launch(varInsPdfUrl),
+                              Notify("No se pudo generar el PDF: " & FirstError.Message, NotificationType.Error)
+                          );
+                          Set(varInsGenerandoPdf, false)
+                        Size: =11
+                        Text: =If(varInsGenerandoPdf, "Generando...", "PDF")
+                        Visible: =!IsBlank(varInsID)
+                        Width: =If(nfMovil, 80, 120)
+                  - btnGuardarIns:
+                      Control: Classic/Button@2.2.0
+                      Properties:
+                        Color: =RGBA(192, 0, 0, 1)
+                        DisplayMode: =If(varInsGuardando, DisplayMode.Disabled, DisplayMode.Edit)
+                        Fill: =RGBA(255, 255, 255, 1)
+                        FontWeight: =FontWeight.Bold
+                        Height: =36
+                        HoverFill: =RGBA(240, 240, 240, 1)
+                        OnSelect: |-
+                          =With(
+                              {
+                                  wSinEPP: Filter(colInsCol As c, IsEmpty(Filter(colInsDet, Num = c.Num)))
+                              },
+                              If(
+                                  IsBlank(cmbInsArea.Selected.Value) || IsBlank(dteInsFecha.SelectedDate) || IsBlank(Trim(txtInsResponsable.Text)),
+                                  Notify("Complete Área, Fecha y Responsable.", NotificationType.Warning),
+                                  IsBlank(cmbInsGrupo.Selected.Value),
+                                  Notify("Seleccione el Grupo (CAMPO, PLANTA u OFICINAS ADMINISTRATIVAS).", NotificationType.Warning),
+                                  cmbInsGrupo.Selected.Value = "CAMPO" && IsBlank(varProjectId),
+                                  Notify("Seleccione el Proyecto.", NotificationType.Warning),
+                                  cmbInsGrupo.Selected.Value <> "CAMPO" && IsBlank(varDimensionDescription),
+                                  Notify("Seleccione la Dimensión.", NotificationType.Warning),
+                                  IsEmpty(colInsCol),
+                                  Notify("Agregue al menos un colaborador.", NotificationType.Warning),
+                                  !IsEmpty(wSinEPP),
+                                  Notify("Sin EPP marcado: " & Concat(wSinEPP, Nombre, ", "), NotificationType.Warning),
+                                  Set(varInsGuardando, true);
+                                  Clear(colInsErrores);
+                                  IfError(
+                                      Set(
+                                          varInsCab,
+                                          Patch(
+                                              EPP_INSPECCION,
+                                              If(IsBlank(varInsID), Defaults(EPP_INSPECCION), LookUp(EPP_INSPECCION, ID = varInsID)),
+                                              {
+                                                  Title: If(IsBlank(varInsCodigo), "TEMP", varInsCodigo),
+                                                  Formato: "FOR SEI 001",
+                                                  Area: cmbInsArea.Selected.Value,
+                                                  CompanyId: Text(varCompanyId),
+                                                  Empresa: varCompaniaNombre,
+                                                  RUC: varCompaniaRuc,
+                                                  Grupo: cmbInsGrupo.Selected.Value,
+                                                  ProyectoId: If(cmbInsGrupo.Selected.Value = "CAMPO", varProjectId, ""),
+                                                  Proyecto: If(cmbInsGrupo.Selected.Value = "CAMPO", varNameProject, ""),
+                                                  Lugar: Trim(txtInsLugar.Text),
+                                                  Dimension: If(cmbInsGrupo.Selected.Value = "CAMPO", "", varDimensionDescription),
+                                                  Actividad: If(cmbInsGrupo.Selected.Value = "CAMPO", varActivityName, ""),
+                                                  CCostos: Trim(txtInsCostos.Text),
+                                                  CGastos: Trim(txtInsGastos.Text),
+                                                  FechaInspeccion: dteInsFecha.SelectedDate,
+                                                  Responsable: Trim(txtInsResponsable.Text),
+                                                  ResponsableEmail: User().Email,
+                                                  Supervisor: Trim(txtInsSupervisor.Text),
+                                                  EPPJSON: JSON(
+                                                      ForAll(
+                                                          Sort(Filter(EPP_CATALOGO, Estado = "ACTIVO" && Title in colInsCod.Value), Orden) As e,
+                                                          {ID: e.ID, Codigo: e.Title, Detalle: e.Detalle, Orden: e.Orden}
+                                                      ),
+                                                      JSONFormat.Compact
+                                                  ),
+                                                  TotalColaboradores: CountRows(colInsCol),
+                                                  TotalUnidades: Sum(colInsDet, Value(Cant)),
+                                                  NombreRespArea: Trim(txtInsFirNomArea.Text),
+                                                  NombreSeguridad: Trim(txtInsFirNomSeg.Text),
+                                                  NombreSubcontratista: Trim(txtInsFirNomSub.Text),
+                                                  Estado: If(IsBlank(varInsID), "REGISTRADO", LookUp(EPP_INSPECCION, ID = varInsID).Estado)
+                                              }
+                                          )
+                                      );
+                                      If(
+                                          IsBlank(varInsID),
+                                          Set(varInsCodigo, "FOR-SEI-001-" & Text(varInsCab.ID, "000000"));
+                                          Set(varInsCab, Patch(EPP_INSPECCION, varInsCab, {Title: varInsCodigo}));
+                                          Set(varInsID, varInsCab.ID)
+                                      );
+                                      RemoveIf(EPP_INSPECCION_COL, InspeccionID = varInsID);
+                                      RemoveIf(EPP_INSPECCION_CANT, InspeccionID = varInsID);
+                                      ForAll(
+                                          colInsCol As c,
+                                          IfError(
+                                              Patch(
+                                                  EPP_INSPECCION_COL,
+                                                  Defaults(EPP_INSPECCION_COL),
+                                                  {
+                                                      Title: varInsCodigo,
+                                                      InspeccionID: varInsID,
+                                                      Num: c.Num,
+                                                      CodColaborador: c.CodColaborador,
+                                                      Cedula: c.Cedula,
+                                                      NombreColaborador: c.Nombre,
+                                                      Cargo: c.Cargo,
+                                                      Externo: c.Externo,
+                                                      Observaciones: c.Observaciones
+                                                  }
+                                              );
+                                              true,
+                                              Collect(colInsErrores, {Origen: "COLABORADOR " & c.Nombre, Mensaje: FirstError.Message});
+                                              false
+                                          )
+                                      );
+                                      ForAll(
+                                          colInsDet As d,
+                                          IfError(
+                                              Patch(
+                                                  EPP_INSPECCION_CANT,
+                                                  Defaults(EPP_INSPECCION_CANT),
+                                                  {
+                                                      Title: varInsCodigo,
+                                                      InspeccionID: varInsID,
+                                                      Num: d.Num,
+                                                      CodColaborador: LookUp(colInsCol, Num = d.Num).CodColaborador,
+                                                      NombreColaborador: LookUp(colInsCol, Num = d.Num).Nombre,
+                                                      CodigoEPP: d.Codigo,
+                                                      DetalleEPP: d.Detalle,
+                                                      Cantidad: Value(d.Cant),
+                                                      Area: cmbInsArea.Selected.Value,
+                                                      FechaInspeccion: dteInsFecha.SelectedDate
+                                                  }
+                                              );
+                                              true,
+                                              Collect(colInsErrores, {Origen: "CANTIDAD " & d.Codigo, Mensaje: FirstError.Message});
+                                              false
+                                          )
+                                      );
+                                      Set(varInsGuardando, false);
+                                      If(
+                                          IsEmpty(colInsErrores),
+                                          Notify("Inspección " & varInsCodigo & " guardada. Genere el PDF, imprímalo para las firmas y luego suba la evidencia.", NotificationType.Success),
+                                          Notify("Cabecera guardada, pero falló el detalle → " & First(colInsErrores).Origen & ": " & First(colInsErrores).Mensaje, NotificationType.Error)
+                                      ),
+                                      Set(varInsGuardando, false);
+                                      Notify("Error al guardar: " & FirstError.Message, NotificationType.Error)
+                                  )
+                              )
+                          )
+                        Size: =11
+                        Text: =If(varInsGuardando, "Guardando...", "Guardar")
+                        Width: =If(nfMovil, 92, 140)
+            - conBodyIns:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  Fill: =RGBA(244, 244, 244, 1)
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =12
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  PaddingBottom: =If(nfMovil, 8, 14)
+                  PaddingLeft: =If(nfMovil, 8, 16)
+                  PaddingRight: =If(nfMovil, 8, 16)
+                  PaddingTop: =If(nfMovil, 8, 14)
+                Children:
+                  - conInsDatos:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =RGBA(225, 225, 225, 1)
+                        BorderThickness: =1
+                        Fill: =RGBA(255, 255, 255, 1)
+                        FillPortions: =0
+                        Height: =If(nfMovil, 14 + 24 + 10 + (4 * 60 + 3 * 8) + 10 + If(cmbInsGrupo.Selected.Value = "CAMPO", 5 * 60 + 4 * 8, 4 * 60 + 3 * 8) + 10 + 264 + 14, 262)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =10
+                        LayoutMinHeight: =0
+                        PaddingBottom: =14
+                        PaddingLeft: =14
+                        PaddingRight: =14
+                        PaddingTop: =14
+                      Children:
+                        - lblInsDatosTit:
+                            Control: Label@2.5.1
+                            Properties:
+                              Color: =RGBA(192, 0, 0, 1)
+                              FontWeight: =FontWeight.Bold
+                              Height: =24
+                              Size: =12
+                              Text: ="DATOS GENERALES"
+                        - conInsFila1:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              Height: =If(nfMovil, 4 * 60 + 3 * 8, 60)
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =If(nfMovil, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                              LayoutGap: =If(nfMovil, 8, 12)
+                              LayoutMinHeight: =0
+                            Children:
+                              - conFldArea:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsArea:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Área *"
+                                    - cmbInsArea:
+                                        Control: Classic/ComboBox@2.4.0
+                                        Properties:
+                                          ChevronBackground: =RGBA(192, 0, 0, 1)
+                                          DisplayFields: =["Value"]
+                                          DisplayMode: =If(IsEmpty(colInsCol), DisplayMode.Edit, DisplayMode.Disabled)
+                                          Height: =36
+                                          InputTextPlaceholder: ="Seleccione el área"
+                                          Items: =Sort(Distinct(colMatriz, Area), Value)
+                                          LayoutMinWidth: =0
+                                          OnChange: =ClearCollect(colInsCod, Distinct(Filter(colMatriz, Area = Self.Selected.Value), Title))
+                                          SearchFields: =["Value"]
+                                          SelectMultiple: =false
+                              - conFldEmpresa:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsEmpresa:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Empresa relacionada"
+                                    - cmbInsEmpresa:
+                                        Control: ModernCombobox@1.1.2
+                                        Properties:
+                                          BorderColor: =RGBA(192, 192, 192, 1)
+                                          BorderStyle: =BorderStyle.Solid
+                                          BorderThickness: =1
+                                          Fill: =RGBA(255, 255, 255, 1)
+                                          Font: =Font.'Open Sans Condensed'
+                                          Height: =36
+                                          InputTextPlaceholder: ="Compania"
+                                          ItemDisplayText: |
+                                            =ThisItem.Value.name
+                                          Items: =colCompanias
+                                          OnChange: |-
+                                            =Set(varProjectId, "");
+                                            Set(varNameProject, "");
+                                            Set(varUegpId, "");
+                                            Set(varDimensionDescription, "");
+                                            Set(varActivityId, "");
+                                            Set(varActivityName, "");
+                                            Clear(colActividadesApi);
+                                            Reset(cmbInsProyecto);
+                                            Reset(cmbInsDimension);
+                                            Reset(cmbInsAct);
+                                            Set(
+                                                varCompanyId,
+                                                Value(cmbInsEmpresa.Selected.Value.companyId)
+                                            );
+                                            Set(
+                                                varCompaniaNombre,
+                                                Text(
+                                                    Coalesce(
+                                                        cmbInsEmpresa.Selected.Value.tradeName,
+                                                        cmbInsEmpresa.Selected.Value.name
+                                                    )
+                                                )
+                                            );
+                                            Set(
+                                                varCompaniaRuc,
+                                                Text(
+                                                    Coalesce(
+                                                        cmbInsEmpresa.Selected.Value.ruc
+                                                    )
+                                                )
+                                            );
+                                            ClearCollect(
+                                                colProyectosApi,
+                                                Table(
+                                                    ParseJSON(
+                                                        ConsultarProyecto.Run(
+                                                            Text(varCompanyId),
+                                                            "",
+                                                            "PROYECTOS"
+                                                        ).respuestajson
+                                                    )
+                                                )
+                                            );
+                                            ClearCollect(
+                                                colDimensiones,
+                                                Table(
+                                                    ParseJSON(
+                                                        ConsultarProyecto.Run(
+                                                            Text(varCompanyId),
+                                                            "",
+                                                            "DIMENSIONES"
+                                                        ).respuestajson
+                                                    )
+                                                )
+                                            )
+                                          RadiusBottomLeft: =5
+                                          RadiusBottomRight: =5
+                                          RadiusTopLeft: =5
+                                          RadiusTopRight: =5
+                                          SelectMultiple: =false
+                              - conFldEmpresa_1:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsEmpresa_1:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Grupo *"
+                                    - cmbInsGrupo:
+                                        Control: ModernCombobox@1.1.2
+                                        Properties:
+                                          BorderColor: =RGBA(192, 192, 192, 1)
+                                          BorderStyle: =BorderStyle.Solid
+                                          BorderThickness: =1
+                                          Fill: =RGBA(255, 255, 255, 1)
+                                          Font: =Font.'Open Sans Condensed'
+                                          Height: =36
+                                          InputTextPlaceholder: ="Grupo"
+                                          ItemDisplayText: =ThisItem.Value
+                                          Items: =["CAMPO", "PLANTA", "OFICINAS ADMINISTRATIVAS"]
+                                          OnChange: |-
+                                            =If(
+                                                Self.Selected.Value = "CAMPO",
+                                                Set(varUegpId, "");
+                                                Set(varDimensionDescription, "");
+                                                Reset(cmbInsDimension),
+                                                Set(varProjectId, "");
+                                                Set(varNameProject, "");
+                                                Set(varStatusProject, "");
+                                                Set(varActivityId, "");
+                                                Set(varActivityName, "");
+                                                Set(varActivityType, "");
+                                                Clear(colActividadesApi);
+                                                Reset(cmbInsProyecto);
+                                                Reset(cmbInsAct)
+                                            )
+                                          RadiusBottomLeft: =5
+                                          RadiusBottomRight: =5
+                                          RadiusTopLeft: =5
+                                          RadiusTopRight: =5
+                                          SelectMultiple: =false
+                              - conFldProyecto:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                    Visible: =cmbInsGrupo.Selected.Value = "CAMPO"
+                                  Children:
+                                    - lblInsProyecto:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Proyecto *"
+                                    - cmbInsProyecto:
+                                        Control: ModernCombobox@1.1.2
+                                        Properties:
+                                          BorderColor: =RGBA(192, 192, 192, 1)
+                                          BorderStyle: =BorderStyle.Solid
+                                          BorderThickness: =1
+                                          Fill: =RGBA(255, 255, 255, 1)
+                                          Font: =Font.'Open Sans Condensed'
+                                          Height: =36
+                                          InputTextPlaceholder: ="Proyecto"
+                                          ItemDisplayText: |
+                                            =ThisItem.Value.projectId
+                                          Items: |-
+                                            =Filter(
+                                                colProyectosApi,
+                                                Text(ThisRecord.Value.status) = "Activo"
+                                            )
+                                          OnChange: |-
+                                            =Set(
+                                                varProjectId,
+                                                Text(cmbInsProyecto.Selected.Value.projectId)
+                                            );
+                                            Set(
+                                                varStatusProject,
+                                                Text(cmbInsProyecto.Selected.Value.status)
+                                            );
+                                            Set(
+                                                varNameProject,
+                                                Text(cmbInsProyecto.Selected.Value.description)
+                                            );
+                                            Set(varActivityId, "");
+                                            Set(varActivityName, "");
+                                            Reset(cmbInsAct);
+                                            Clear(colActividadesApi);
+                                            IfError(
+                                                Set(
+                                                    varRespuestaActividades,
+                                                    ConsultarProyecto.Run(
+                                                        Text(varCompanyId),
+                                                        Text(varProjectId),
+                                                        "ACTIVIDADES"
+                                                    ).respuestajson
+                                                );
+                                                If(
+                                                    IsBlank(varRespuestaActividades) || varRespuestaActividades = "[]" || varRespuestaActividades = "null",
+                                                    Notify(
+                                                        "No se encontraron actividades para este proyecto",
+                                                        NotificationType.Warning
+                                                    );
+                                                    Clear(colActividadesApi),
+                                                    ClearCollect(
+                                                        colActividadesApi,
+                                                        Table(ParseJSON(varRespuestaActividades))
+                                                    )
+                                                ),
+                                                Notify(
+                                                    "No se encontraron actividades para este proyecto",
+                                                    NotificationType.Warning
+                                                );
+                                                Clear(colActividadesApi)
+                                            )
+                                          RadiusBottomLeft: =5
+                                          RadiusBottomRight: =5
+                                          RadiusTopLeft: =5
+                                          RadiusTopRight: =5
+                                          SelectMultiple: =false
+                        - conInsFila2:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              Height: =If(nfMovil, If(cmbInsGrupo.Selected.Value = "CAMPO", 5 * 60 + 4 * 8, 4 * 60 + 3 * 8), 60)
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =If(nfMovil, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                              LayoutGap: =If(nfMovil, 8, 12)
+                              LayoutMinHeight: =0
+                            Children:
+                              - conFldAct_1:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                    Visible: =cmbInsGrupo.Selected.Value <> "CAMPO"
+                                  Children:
+                                    - Dimension:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Dimensión *"
+                                    - cmbInsDimension:
+                                        Control: ModernCombobox@1.1.2
+                                        Properties:
+                                          BorderColor: =RGBA(192, 192, 192, 1)
+                                          BorderStyle: =BorderStyle.Solid
+                                          BorderThickness: =1
+                                          Fill: =RGBA(255, 255, 255, 1)
+                                          Font: =Font.'Open Sans Condensed'
+                                          Height: =36
+                                          InputTextPlaceholder: ="Dimensión"
+                                          ItemDisplayText: =ThisItem.Value.uegpId
+                                          Items: =colDimensiones
+                                          LayoutMinWidth: =Parent.LayoutMinWidth
+                                          OnChange: |-
+                                            =Set(
+                                                varUegpId,
+                                                Text(cmbInsDimension.Selected.Value.uegpId)
+                                            );
+
+
+                                            Set(
+                                                varDimensionDescription,
+                                                Text(cmbInsDimension.Selected.Value.description)
+                                            );
+                                          RadiusBottomLeft: =5
+                                          RadiusBottomRight: =5
+                                          RadiusTopLeft: =5
+                                          RadiusTopRight: =5
+                                          SelectMultiple: =false
+                              - conFldDim:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutJustifyContent: =LayoutJustifyContent.Center
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsDimension:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: =If(cmbInsGrupo.Selected.Value = "CAMPO", "Nombre del proyecto", "Descripción dimensión")
+                                    - txtInsDimension:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: |-
+                                            =
+                                            If(cmbInsGrupo.Selected.Value = "CAMPO",varNameProject,varDimensionDescription)
+                                          DisplayMode: |-
+                                            =//If(cmbInsGrupo.Selected.Value = "CAMPO";DisplayMode.View;DisplayMode.Edit)
+
+                                            DisplayMode.View
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =10
+                              - conFldAct:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                    Visible: =cmbInsGrupo.Selected.Value = "CAMPO"
+                                  Children:
+                                    - lblInsActividad:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Actividad"
+                                    - cmbInsAct:
+                                        Control: ModernCombobox@1.1.2
+                                        Properties:
+                                          BorderColor: =RGBA(192, 192, 192, 1)
+                                          BorderStyle: =BorderStyle.Solid
+                                          BorderThickness: =1
+                                          Fill: =RGBA(255, 255, 255, 1)
+                                          Font: =Font.'Open Sans Condensed'
+                                          Height: =36
+                                          InputTextPlaceholder: ="Actividad"
+                                          ItemDisplayText: |
+                                            =ThisItem.Value.projectId
+                                          Items: =colActividadesApi
+                                          LayoutMinWidth: =Parent.LayoutMinWidth
+                                          OnChange: |
+                                            =Set(
+                                                varActivityId,
+                                                Text(cmbInsAct.Selected.Value.activityId)
+                                            );
+
+                                            Set(
+                                                varActivityName,
+                                                Text(cmbInsAct.Selected.Value.description)
+                                            );
+
+                                            Set(
+                                                varActivityType,
+                                                Text(cmbInsAct.Selected.Value.activityType)
+                                            );
+                                          RadiusBottomLeft: =5
+                                          RadiusBottomRight: =5
+                                          RadiusTopLeft: =5
+                                          RadiusTopRight: =5
+                                          SelectMultiple: =false
+                              - conFldDim_1:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutJustifyContent: =LayoutJustifyContent.Center
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                    Visible: =cmbInsGrupo.Selected.Value = "CAMPO"
+                                  Children:
+                                    - txtInsDimension_1:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Align: =Align.Center
+                                          Default: =varActivityName
+                                          DisplayMode: |-
+                                            =//If(cmbInsGrupo.Selected.Value = "CAMPO";DisplayMode.View;DisplayMode.Edit)
+
+                                            DisplayMode.View
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =10
+                              - conFldLugar:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsLugar:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Lugar"
+                                    - txtInsLugar:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conFldFecha:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsFecha:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Fecha"
+                                    - dteInsFecha:
+                                        Control: Classic/DatePicker@2.6.0
+                                        Properties:
+                                          DefaultDate: =Today()
+                                          Format: ="dd/mm/yyyy"
+                                          Height: =36
+                                          IconBackground: =RGBA(192, 0, 0, 1)
+                                          LayoutMinWidth: =0
+                        - conInsFila3:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              Height: =If(nfMovil, 264, 60)
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =If(nfMovil, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                              LayoutGap: =If(nfMovil, 8, 12)
+                              LayoutMinHeight: =0
+                            Children:
+                              - conFldCostos:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsCostos:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="C. Costos"
+                                    - txtInsCostos:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conFldGastos:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsGastos:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="C. Gastos"
+                                    - txtInsGastos:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conFldResp:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsResponsable:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Responsable *"
+                                    - txtInsResponsable:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =User().FullName
+                                          DisplayMode: |+
+                                            =If(
+                                                !IsBlank(Trim(Self.Text)),
+                                                DisplayMode.View,
+                                                DisplayMode.Edit
+                                            )
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conFldSup:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =Parent.LayoutMinHeight
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsSupervisor:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Supervisor"
+                                    - txtInsSupervisor:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                  - conInsForma:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =RGBA(252, 232, 232, 1)
+                        FillPortions: =0
+                        Height: =If(nfMovil, 120, 64)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutMinHeight: =0
+                        Visible: =false
+                      Children:
+                        - recInsFormaBarra:
+                            Control: Rectangle@2.3.0
+                            Properties:
+                              Fill: =RGBA(192, 0, 0, 1)
+                              LayoutMinHeight: =0
+                              Width: =5
+                        - lblInsForma:
+                            Control: Label@2.5.1
+                            Properties:
+                              Color: =RGBA(90, 90, 90, 1)
+                              FillPortions: =1
+                              PaddingLeft: =12
+                              PaddingRight: =12
+                              Size: =9
+                              Text: ="FORMA DE INSPECCIÓN. Marque los EPP que requieren cambio con la cantidad necesaria; lo que quede vacío se cierra con diagonal. Verifique antes las condiciones del EPP y ropa de trabajo y si cumple el criterio para ser cambiado."
+                  - conInsEPPCard:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =RGBA(225, 225, 225, 1)
+                        BorderThickness: =1
+                        Fill: =RGBA(255, 255, 255, 1)
+                        FillPortions: =0
+                        Height: =312
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =8
+                        LayoutMinHeight: =0
+                        PaddingBottom: =12
+                        PaddingLeft: =12
+                        PaddingRight: =12
+                        PaddingTop: =12
+                      Children:
+                        - conInsEPPHdr:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              Height: =28
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =8
+                              LayoutMinHeight: =0
+                            Children:
+                              - lblInsTitEPP:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    FillPortions: =1
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =28
+                                    Size: =12
+                                    Text: =If(IsBlank(cmbInsArea.Selected.Value), "EPP DEL ÁREA · seleccione un área", "EPP DEL ÁREA")
+                              - lblInsConteoEPP:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Align: =Align.Center
+                                    Color: =RGBA(255, 255, 255, 1)
+                                    Fill: =RGBA(192, 0, 0, 1)
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =24
+                                    Size: =10
+                                    Text: =CountRows(galInsEPP.AllItems)
+                                    Visible: =!IsBlank(cmbInsArea.Selected.Value)
+                                    Width: =44
+                        - galInsEPP:
+                            Control: Gallery@2.15.0
+                            Variant: Horizontal
+                            Properties:
+                              FillPortions: =0
+                              Height: =250
+                              Items: |-
+                                =Sort(
+                                    Filter(EPP_CATALOGO, Estado = "ACTIVO" && Title in colInsCod.Value),
+                                    Orden,
+                                    SortOrder.Ascending
+                                )
+                              TemplatePadding: =4
+                              TemplateSize: =170
+                            Children:
+                              - recInsCard:
+                                  Control: Rectangle@2.3.0
+                                  Properties:
+                                    BorderColor: =RGBA(225, 225, 225, 1)
+                                    BorderThickness: =1
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    Height: =Parent.TemplateHeight
+                                    Width: =Parent.TemplateWidth
+                              - imgInsEPP:
+                                  Control: Image@2.2.3
+                                  Properties:
+                                    Height: =110
+                                    Image: =First(ThisItem.'Datos adjuntos').Value
+                                    Width: =Parent.TemplateWidth - 12
+                                    X: =6
+                                    Y: =6
+                              - lblInsDetEPP:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Align: =Align.Center
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =50
+                                    Size: =9
+                                    Text: =ThisItem.Detalle
+                                    Width: =Parent.TemplateWidth - 12
+                                    X: =6
+                                    Y: =120
+                              - lblInsArtEPP:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Align: =Align.Center
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =22
+                                    Size: =9
+                                    Text: =ThisItem.Title
+                                    Width: =Parent.TemplateWidth - 12
+                                    X: =6
+                                    Y: =172
+                              - btnInsEditarEPP:
+                                  Control: Classic/Button@2.2.0
+                                  Properties:
+                                    BorderColor: =RGBA(192, 0, 0, 1)
+                                    BorderThickness: =1
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    Height: =30
+                                    HoverFill: =RGBA(250, 230, 230, 1)
+                                    OnSelect: |-
+                                      =Set(varInsEPP, ThisItem);
+                                      ResetForm(frmInsFoto);
+                                      EditForm(frmInsFoto);
+                                      Reset(txtInsEditDetalle);
+                                      Reset(txtInsEditArt);
+                                      Set(varInsEditEPP, true)
+                                    Size: =10
+                                    Text: ="Editar"
+                                    Visible: =nfEsAdmin
+                                    Width: =Parent.TemplateWidth - 24
+                                    X: =12
+                                    Y: =200
+                  - conInsColSec:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =RGBA(225, 225, 225, 1)
+                        BorderThickness: =1
+                        Fill: =RGBA(255, 255, 255, 1)
+                        FillPortions: =0
+                        Height: =72 + If(IsEmpty(colInsCol), 60, CountRows(colInsCol) * 76)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =8
+                        LayoutMinHeight: =0
+                        PaddingBottom: =12
+                        PaddingLeft: =12
+                        PaddingRight: =12
+                        PaddingTop: =12
+                      Children:
+                        - conInsBarraCol:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =40
+                              LayoutAlignItems: =LayoutAlignItems.Center
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =8
+                              LayoutMinHeight: =0
+                            Children:
+                              - lblInsTitCol:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    FillPortions: =1
+                                    FontWeight: =FontWeight.Bold
+                                    Size: =12
+                                    Text: ="COLABORADORES (" & CountRows(colInsCol) & "/20)"
+                              - btnInsAgregarCol:
+                                  Control: Classic/Button@2.2.0
+                                  Properties:
+                                    Color: =RGBA(255, 255, 255, 1)
+                                    DisplayMode: =If(CountRows(colInsCod) > 0 && CountRows(colInsCol) < 20, DisplayMode.Edit, DisplayMode.Disabled)
+                                    Fill: =RGBA(192, 0, 0, 1)
+                                    Height: =36
+                                    HoverFill: =RGBA(170, 0, 0, 1)
+                                    OnSelect: |-
+                                      =Set(varInsCol, Blank());
+                                      Set(varColExterno, false);
+                                      ClearCollect(
+                                          colInsCant,
+                                          ForAll(
+                                              Sort(Filter(EPP_CATALOGO, Estado = "ACTIVO" && Title in colInsCod.Value), Orden) As e,
+                                              {Codigo: e.Title, Detalle: e.Detalle, Cant: ""}
+                                          )
+                                      );
+                                      Reset(cmbInsColPersona); Reset(txtInsColCodigo); Reset(txtInsColNombre); Reset(cmbInsColCargo);
+                                      Reset(txtInsColObs); Reset(galInsCant);
+                                      Set(varInsPanel, true)
+                                    Size: =10
+                                    Text: ="+ Agregar"
+                                    Width: =120
+                        - lblInsVacioCol:
+                            Control: Label@2.5.1
+                            Properties:
+                              Align: =Align.Center
+                              Color: =RGBA(130, 130, 130, 1)
+                              Height: =60
+                              Italic: =true
+                              Size: =10
+                              Text: ="Aún no hay colaboradores. Seleccione un área y pulse + Agregar."
+                              Visible: =IsEmpty(colInsCol)
+                        - galInsCol:
+                            Control: Gallery@2.15.0
+                            Variant: Vertical
+                            Properties:
+                              FillPortions: =0
+                              Height: =Max(1, CountRows(colInsCol)) * 76
+                              Items: =Sort(colInsCol, Num)
+                              TemplatePadding: =0
+                              TemplateSize: =76
+                              Visible: =!IsEmpty(colInsCol)
+                            Children:
+                              - recInsFila:
+                                  Control: Rectangle@2.3.0
+                                  Properties:
+                                    BorderColor: =RGBA(225, 225, 225, 1)
+                                    BorderThickness: =1
+                                    Fill: =RGBA(250, 250, 250, 1)
+                                    Height: =Parent.TemplateHeight - 6
+                                    Width: =Parent.TemplateWidth
+                              - recInsFilaBarra:
+                                  Control: Rectangle@2.3.0
+                                  Properties:
+                                    Fill: =RGBA(192, 0, 0, 1)
+                                    Height: =Parent.TemplateHeight - 6
+                                    Width: =4
+                              - lblInsFilaNombre:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    FontWeight: =FontWeight.Bold
+                                    Height: =24
+                                    Size: =10
+                                    Text: =ThisItem.Num & ". " & ThisItem.Nombre & If(IsBlank(ThisItem.CodColaborador), "", " · " & ThisItem.CodColaborador) & If(ThisItem.Externo, " · EXTERNO", "")
+                                    Width: =Parent.TemplateWidth - 100
+                                    X: =12
+                                    Y: =4
+                              - lblInsFilaCargo:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(110, 110, 110, 1)
+                                    Height: =20
+                                    Size: =9
+                                    Text: =ThisItem.Cargo & If(IsBlank(ThisItem.Observaciones), "", " · " & ThisItem.Observaciones)
+                                    Width: =Parent.TemplateWidth - 100
+                                    X: =12
+                                    Y: =26
+                              - lblInsFilaEPP:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    Height: =22
+                                    Size: =9
+                                    Text: =Concat(Filter(colInsDet, Num = ThisItem.Num), Codigo & " x" & Cant, "   ")
+                                    Width: =Parent.TemplateWidth - 100
+                                    X: =12
+                                    Y: =46
+                              - icoInsEditarCol:
+                                  Control: Classic/Icon@2.5.0
+                                  Properties:
+                                    Color: =RGBA(90, 90, 90, 1)
+                                    Height: =32
+                                    Icon: =Icon.Edit
+                                    OnSelect: |-
+                                      =Set(varInsCol, ThisItem);
+                                      Set(varColExterno, Coalesce(ThisItem.Externo, false));
+                                      ClearCollect(
+                                          colInsCant,
+                                          ForAll(
+                                              Sort(Filter(EPP_CATALOGO, Estado = "ACTIVO" && Title in colInsCod.Value), Orden) As e,
+                                              {
+                                                  Codigo: e.Title,
+                                                  Detalle: e.Detalle,
+                                                  Cant: Coalesce(LookUp(colInsDet, Num = varInsCol.Num && Codigo = e.Title).Cant, "")
+                                              }
+                                          )
+                                      );
+                                      Reset(cmbInsColPersona); Reset(txtInsColCodigo); Reset(txtInsColNombre); Reset(cmbInsColCargo);
+                                      Reset(txtInsColObs); Reset(galInsCant);
+                                      Set(varInsPanel, true)
+                                    Width: =32
+                                    X: =Parent.TemplateWidth - 84
+                                    Y: =20
+                              - icoInsQuitarCol:
+                                  Control: Classic/Icon@2.5.0
+                                  Properties:
+                                    Color: =RGBA(192, 0, 0, 1)
+                                    Height: =32
+                                    Icon: =Icon.Trash
+                                    OnSelect: =RemoveIf(colInsDet, Num = ThisItem.Num); RemoveIf(colInsCol, Num = ThisItem.Num)
+                                    Width: =32
+                                    X: =Parent.TemplateWidth - 44
+                                    Y: =20
+                  - conInsResponsables:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        BorderColor: =RGBA(225, 225, 225, 1)
+                        BorderThickness: =1
+                        Fill: =RGBA(255, 255, 255, 1)
+                        FillPortions: =0
+                        Height: =If(nfMovil, 24 + 32 + 8 + 3 * 60 + 2 * 8, 24 + 32 + 8 + 60)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =8
+                        LayoutMinHeight: =0
+                        PaddingBottom: =12
+                        PaddingLeft: =12
+                        PaddingRight: =12
+                        PaddingTop: =12
+                      Children:
+                        - lblInsRespTit:
+                            Control: Label@2.5.1
+                            Properties:
+                              Color: =RGBA(192, 0, 0, 1)
+                              FontWeight: =FontWeight.Bold
+                              Height: =32
+                              Size: =12
+                              Text: ="RESPONSABLES DE CIERRE" & If(nfMovil, "", "  ·  firman a mano en el formato impreso")
+                        - conInsRespFila:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              DropShadow: =DropShadow.None
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =If(nfMovil, 3 * 60 + 2 * 8, 60)
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =If(nfMovil, LayoutDirection.Vertical, LayoutDirection.Horizontal)
+                              LayoutGap: =If(nfMovil, 8, 12)
+                              LayoutMinHeight: =0
+                            Children:
+                              - conRespArea:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsFirNomArea:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Responsable del área o proyecto"
+                                    - txtInsFirNomArea:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          HintText: ="Nombre"
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conRespSeg:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsFirNomSeg:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Seguridad industrial"
+                                    - txtInsFirNomSeg:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          HintText: ="Nombre"
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conRespSub:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    DropShadow: =DropShadow.None
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =If(nfMovil, 0, 1)
+                                    Height: =60
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinHeight: =0
+                                    LayoutMinWidth: =0
+                                    PaddingLeft: =5
+                                    PaddingRight: =5
+                                  Children:
+                                    - lblInsFirNomSub:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Responsable del subcontratista"
+                                    - txtInsFirNomSub:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =""
+                                          Height: =36
+                                          HintText: ="Solo si hay personal externo"
+                                          LayoutMinWidth: =0
+                                          Size: =11
+      - conOverlayInsCol:
+          Control: GroupContainer@1.5.0
+          Variant: ManualLayout
+          Properties:
+            Fill: =RGBA(0, 0, 0, 0.45)
+            Height: =Parent.Height
+            Visible: =varInsPanel
+            Width: =Parent.Width
+          Children:
+            - conPanelInsCol:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  Fill: =RGBA(255, 255, 255, 1)
+                  Height: =Parent.Height - 20
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  Width: =Min(640, Parent.Width - 20)
+                  X: =(Parent.Width - Self.Width) / 2
+                  Y: =10
+                Children:
+                  - lblInsPanelTit:
+                      Control: Label@2.5.1
+                      Properties:
+                        Color: =RGBA(255, 255, 255, 1)
+                        Fill: =RGBA(192, 0, 0, 1)
+                        FontWeight: =FontWeight.Bold
+                        Height: =50
+                        PaddingLeft: =16
+                        Text: =If(IsBlank(varInsCol), "Nuevo colaborador", "Editar colaborador")
+                  - conPanelInsBody:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =RGBA(255, 255, 255, 1)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =6
+                        LayoutOverflowY: =LayoutOverflow.Scroll
+                        PaddingBottom: =12
+                        PaddingLeft: =16
+                        PaddingRight: =16
+                        PaddingTop: =12
+                      Children:
+                        - conInsColTipo:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =36
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =6
+                              LayoutMinHeight: =0
+                            Children:
+                              - btnInsColTipoInt:
+                                  Control: Classic/Button@2.2.0
+                                  Properties:
+                                    BorderColor: =RGBA(192, 0, 0, 1)
+                                    BorderThickness: =1
+                                    Color: =If(!varColExterno, RGBA(255, 255, 255, 1), RGBA(192, 0, 0, 1))
+                                    Fill: =If(!varColExterno, RGBA(192, 0, 0, 1), RGBA(255, 255, 255, 1))
+                                    FillPortions: =1
+                                    Height: =36
+                                    HoverColor: =RGBA(255, 255, 255, 1)
+                                    HoverFill: =RGBA(170, 0, 0, 1)
+                                    OnSelect: =Set(varColExterno, false)
+                                    Size: =10
+                                    Text: ="Colaborador SEDEMI"
+                              - btnInsColTipoExt:
+                                  Control: Classic/Button@2.2.0
+                                  Properties:
+                                    BorderColor: =RGBA(192, 0, 0, 1)
+                                    BorderThickness: =1
+                                    Color: =If(varColExterno, RGBA(255, 255, 255, 1), RGBA(192, 0, 0, 1))
+                                    Fill: =If(varColExterno, RGBA(192, 0, 0, 1), RGBA(255, 255, 255, 1))
+                                    FillPortions: =1
+                                    Height: =36
+                                    HoverColor: =RGBA(255, 255, 255, 1)
+                                    HoverFill: =RGBA(170, 0, 0, 1)
+                                    OnSelect: =Set(varColExterno, true)
+                                    Size: =10
+                                    Text: ="Subcontratista / externo"
+                        - conPnlPersona:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =82
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutMinHeight: =0
+                              Visible: =!varColExterno
+                            Children:
+                              - lblInsColPersona:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(90, 90, 90, 1)
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    Size: =10
+                                    Text: ="Colaborador (ESTRUCTURA GENERAL) *"
+                              - cmbInsColPersona:
+                                  Control: Classic/ComboBox@2.4.0
+                                  Properties:
+                                    ChevronBackground: =RGBA(192, 0, 0, 1)
+                                    DefaultSelectedItems: =If(!IsBlank(varInsCol) && !Coalesce(varInsCol.Externo, false), Filter(colEstructura, Codigo = varInsCol.CodColaborador))
+                                    DisplayFields: =["Nombre","Codigo"]
+                                    Height: =36
+                                    InputTextPlaceholder: ="Buscar por nombre, código o cédula"
+                                    Items: =colEstructura
+                                    SearchFields: =["Nombre","Codigo","Cedula"]
+                                    SelectMultiple: =false
+                              - lblInsColPersonaInfo:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(110, 110, 110, 1)
+                                    Height: =20
+                                    Size: =9
+                                    Text: |-
+                                      =If(
+                                          IsBlank(cmbInsColPersona.Selected),
+                                          "",
+                                          "Código: " & cmbInsColPersona.Selected.Codigo & "  ·  Cédula: " & cmbInsColPersona.Selected.Cedula & "  ·  Cargo nómina: " & cmbInsColPersona.Selected.Cargo
+                                      )
+                        - conInsColCodNom:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =60
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Horizontal
+                              LayoutGap: =10
+                              LayoutMinHeight: =0
+                              Visible: =varColExterno
+                            Children:
+                              - conPnlCodigo:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    FillPortions: =0
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    Width: =150
+                                  Children:
+                                    - lblInsColCodigo:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Código / cédula"
+                                    - txtInsColCodigo:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =Coalesce(varInsCol.CodColaborador, "")
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                              - conPnlNombre:
+                                  Control: GroupContainer@1.5.0
+                                  Variant: AutoLayout
+                                  Properties:
+                                    Fill: =RGBA(255, 255, 255, 1)
+                                    LayoutAlignItems: =LayoutAlignItems.Stretch
+                                    LayoutDirection: =LayoutDirection.Vertical
+                                    LayoutGap: =2
+                                    LayoutMinWidth: =0
+                                  Children:
+                                    - lblInsColNombre:
+                                        Control: Label@2.5.1
+                                        Properties:
+                                          Color: =RGBA(90, 90, 90, 1)
+                                          FontWeight: =FontWeight.Semibold
+                                          Height: =22
+                                          Size: =10
+                                          Text: ="Nombre y apellido (externo) *"
+                                    - txtInsColNombre:
+                                        Control: Classic/TextInput@2.3.2
+                                        Properties:
+                                          Default: =Coalesce(varInsCol.Nombre, "")
+                                          Height: =36
+                                          LayoutMinWidth: =0
+                                          Size: =11
+                        - conPnlCargo:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =60
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutMinHeight: =0
+                            Children:
+                              - lblInsColCargo:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(90, 90, 90, 1)
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    Size: =10
+                                    Text: ="Cargo o función *"
+                              - cmbInsColCargo:
+                                  Control: Classic/ComboBox@2.4.0
+                                  Properties:
+                                    ChevronBackground: =RGBA(192, 0, 0, 1)
+                                    DefaultSelectedItems: |-
+                                      =If(
+                                          !IsBlank(varInsCol.Cargo),
+                                          Table({Value: varInsCol.Cargo}),
+                                          !varColExterno && !IsBlank(cmbInsColPersona.Selected),
+                                          Filter(
+                                              Distinct(Filter(colMatriz, Area = cmbInsArea.Selected.Value), Cargo),
+                                              Upper(Trim(Value)) = Upper(Trim(cmbInsColPersona.Selected.Cargo))
+                                          )
+                                      )
+                                    DisplayFields: =["Value"]
+                                    Height: =36
+                                    Items: =Sort(Distinct(Filter(colMatriz, Area = cmbInsArea.Selected.Value), Cargo), Value)
+                                    SearchFields: =["Value"]
+                                    SelectMultiple: =false
+                        - lblInsCantTit:
+                            Control: Label@2.5.1
+                            Properties:
+                              Color: =RGBA(192, 0, 0, 1)
+                              FontWeight: =FontWeight.Bold
+                              Height: =30
+                              Size: =11
+                              Text: ="CANTIDAD A CAMBIAR"
+                        - galInsCant:
+                            Control: Gallery@2.15.0
+                            Variant: Vertical
+                            Properties:
+                              FillPortions: =0
+                              Height: =CountRows(colInsCant) * 52
+                              Items: =colInsCant
+                              TemplatePadding: =0
+                              TemplateSize: =52
+                            Children:
+                              - lblInsCantNombre:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: |-
+                                      =If(
+                                          IsBlank(LookUp(colMatriz, Area = cmbInsArea.Selected.Value && Cargo = cmbInsColCargo.Selected.Value && Title = ThisItem.Codigo).Title),
+                                          RGBA(60, 60, 60, 1),
+                                          RGBA(192, 0, 0, 1)
+                                      )
+                                    FontWeight: |-
+                                      =If(
+                                          IsBlank(LookUp(colMatriz, Area = cmbInsArea.Selected.Value && Cargo = cmbInsColCargo.Selected.Value && Title = ThisItem.Codigo).Title),
+                                          FontWeight.Normal,
+                                          FontWeight.Semibold
+                                      )
+                                    Height: =48
+                                    Size: =9
+                                    Text: |-
+                                      =ThisItem.Codigo & " · " & ThisItem.Detalle &
+                                      If(
+                                          IsBlank(LookUp(colMatriz, Area = cmbInsArea.Selected.Value && Cargo = cmbInsColCargo.Selected.Value && Title = ThisItem.Codigo).Title),
+                                          "",
+                                          "  ✓ cargo"
+                                      )
+                                    Width: =Parent.TemplateWidth - 96
+                                    Y: =2
+                              - txtInsCant:
+                                  Control: Classic/TextInput@2.3.2
+                                  Properties:
+                                    Align: =Align.Center
+                                    Default: =ThisItem.Cant
+                                    Format: =TextFormat.Number
+                                    Height: =36
+                                    HintText: ="/"
+                                    OnChange: |-
+                                      =Patch(colInsCant, ThisItem, {Cant: Trim(Self.Text)})
+                                    Size: =11
+                                    Width: =76
+                                    X: =Parent.TemplateWidth - 86
+                                    Y: =8
+                        - lblInsColObs:
+                            Control: Label@2.5.1
+                            Properties:
+                              Color: =RGBA(90, 90, 90, 1)
+                              FontWeight: =FontWeight.Semibold
+                              Height: =22
+                              Size: =10
+                              Text: ="Observaciones"
+                        - txtInsColObs:
+                            Control: Classic/TextInput@2.3.2
+                            Properties:
+                              Default: =Coalesce(varInsCol.Observaciones, "")
+                              Height: =80
+                              Mode: =TextMode.MultiLine
+                              Size: =11
+                  - conPanelInsBtns:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =RGBA(248, 248, 248, 1)
+                        FillPortions: =0
+                        Height: =60
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =10
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        PaddingLeft: =16
+                        PaddingRight: =16
+                      Children:
+                        - btnInsColCancelar:
+                            Control: Classic/Button@2.2.0
+                            Properties:
+                              BorderColor: =RGBA(192, 0, 0, 1)
+                              BorderThickness: =1
+                              Color: =RGBA(192, 0, 0, 1)
+                              Fill: =RGBA(255, 255, 255, 1)
+                              HoverFill: =RGBA(250, 230, 230, 1)
+                              OnSelect: =Set(varInsPanel, false)
+                              Text: ="Cancelar"
+                              Width: =120
+                        - btnInsColGuardar:
+                            Control: Classic/Button@2.2.0
+                            Properties:
+                              Color: =RGBA(255, 255, 255, 1)
+                              Fill: =RGBA(192, 0, 0, 1)
+                              FontWeight: =FontWeight.Bold
+                              HoverFill: =RGBA(170, 0, 0, 1)
+                              OnSelect: |-
+                                =With(
+                                    {
+                                        wCod: If(varColExterno, Trim(txtInsColCodigo.Text), cmbInsColPersona.Selected.Codigo),
+                                        wCed: If(varColExterno, Trim(txtInsColCodigo.Text), cmbInsColPersona.Selected.Cedula),
+                                        wNom: If(varColExterno, Trim(txtInsColNombre.Text), cmbInsColPersona.Selected.Nombre),
+                                        wNum: If(IsBlank(varInsCol), Coalesce(Max(colInsCol, Num), 0) + 1, varInsCol.Num),
+                                        wCant: Filter(colInsCant, !IsBlank(Cant) && Value(Cant) > 0)
+                                    },
+                                    If(
+                                        IsBlank(wNom) || IsBlank(cmbInsColCargo.Selected.Value),
+                                        Notify("Seleccione el colaborador y el cargo.", NotificationType.Warning),
+                                        !IsBlank(wCod) && !IsBlank(LookUp(colInsCol, CodColaborador = wCod && Num <> wNum).Num),
+                                        Notify(wNom & " ya está registrado en esta inspección.", NotificationType.Warning),
+                                        IsEmpty(wCant),
+                                        Notify("Indique al menos una cantidad a cambiar.", NotificationType.Warning),
+                                        If(
+                                            IsBlank(varInsCol),
+                                            Collect(
+                                                colInsCol,
+                                                {
+                                                    Num: wNum,
+                                                    CodColaborador: wCod,
+                                                    Cedula: wCed,
+                                                    Nombre: wNom,
+                                                    Cargo: cmbInsColCargo.Selected.Value,
+                                                    Externo: varColExterno,
+                                                    Observaciones: Trim(txtInsColObs.Text)
+                                                }
+                                            ),
+                                            Patch(
+                                                colInsCol,
+                                                LookUp(colInsCol, Num = wNum),
+                                                {
+                                                    CodColaborador: wCod,
+                                                    Cedula: wCed,
+                                                    Nombre: wNom,
+                                                    Cargo: cmbInsColCargo.Selected.Value,
+                                                    Externo: varColExterno,
+                                                    Observaciones: Trim(txtInsColObs.Text)
+                                                }
+                                            )
+                                        );
+                                        RemoveIf(colInsDet, Num = wNum);
+                                        Collect(
+                                            colInsDet,
+                                            ForAll(
+                                                wCant As q,
+                                                {Num: wNum, Codigo: q.Codigo, Detalle: q.Detalle, Cant: q.Cant}
+                                            )
+                                        );
+                                        Set(varInsPanel, false)
+                                    )
+                                )
+                              Text: ="Aceptar"
+                              Width: =120
+      - conOverlayInsEPP:
+          Control: GroupContainer@1.5.0
+          Variant: ManualLayout
+          Properties:
+            Fill: =RGBA(0, 0, 0, 0.45)
+            Height: =Parent.Height
+            Visible: =varInsEditEPP
+            Width: =Parent.Width
+          Children:
+            - conPanelInsEPP:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  Fill: =RGBA(255, 255, 255, 1)
+                  Height: =Min(560, Parent.Height - 20)
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutDirection: =LayoutDirection.Vertical
+                  Width: =Min(520, Parent.Width - 20)
+                  X: =(Parent.Width - Self.Width) / 2
+                  Y: =(Parent.Height - Self.Height) / 2
+                Children:
+                  - lblInsEditTit:
+                      Control: Label@2.5.1
+                      Properties:
+                        Color: =RGBA(255, 255, 255, 1)
+                        Fill: =RGBA(192, 0, 0, 1)
+                        FontWeight: =FontWeight.Bold
+                        Height: =50
+                        PaddingLeft: =16
+                        Text: ="Editar EPP · " & varInsEPP.Title
+                  - conInsEditBody:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =RGBA(255, 255, 255, 1)
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutGap: =6
+                        LayoutOverflowY: =LayoutOverflow.Scroll
+                        PaddingBottom: =12
+                        PaddingLeft: =16
+                        PaddingRight: =16
+                        PaddingTop: =12
+                      Children:
+                        - conPnlEditDetalle:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =60
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutMinHeight: =0
+                            Children:
+                              - lblInsEditDetalle:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(90, 90, 90, 1)
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    Size: =10
+                                    Text: ="Descripción *"
+                              - txtInsEditDetalle:
+                                  Control: Classic/TextInput@2.3.2
+                                  Properties:
+                                    Default: =varInsEPP.Detalle
+                                    Height: =36
+                                    Size: =11
+                        - conPnlEditArt:
+                            Control: GroupContainer@1.5.0
+                            Variant: AutoLayout
+                            Properties:
+                              Fill: =RGBA(255, 255, 255, 1)
+                              FillPortions: =0
+                              Height: =60
+                              LayoutAlignItems: =LayoutAlignItems.Stretch
+                              LayoutDirection: =LayoutDirection.Vertical
+                              LayoutGap: =2
+                              LayoutMinHeight: =0
+                            Children:
+                              - lblInsEditArt:
+                                  Control: Label@2.5.1
+                                  Properties:
+                                    Color: =RGBA(90, 90, 90, 1)
+                                    FontWeight: =FontWeight.Semibold
+                                    Height: =22
+                                    Size: =10
+                                    Text: ="Código de artículo *"
+                              - txtInsEditArt:
+                                  Control: Classic/TextInput@2.3.2
+                                  Properties:
+                                    Default: =varInsEPP.Title
+                                    Height: =36
+                                    Size: =11
+                        - frmInsFoto:
+                            Control: Form@2.4.4
+                            Layout: Vertical
+                            Properties:
+                              DataSource: =EPP_CATALOGO
+                              FillPortions: =0
+                              Height: =190
+                              Item: =varInsEPP
+                              OnFailure: |-
+                                =Notify("No se pudo guardar la fotografía: " & frmInsFoto.Error, NotificationType.Error)
+                              OnSuccess: |-
+                                =Refresh(EPP_CATALOGO);
+                                Set(varInsEditEPP, false);
+                                Notify("EPP actualizado.", NotificationType.Success)
+                            Children:
+                              - dcInsFoto:
+                                  Control: TypedDataCard@1.0.8
+                                  Variant: ClassicAttachmentsEdit
+                                  Properties:
+                                    BorderColor: =RGBA(0, 0, 0, 0)
+                                    DataField: ="{Attachments}"
+                                    Default: =ThisItem.'Datos adjuntos'
+                                    DisplayName: ="Fotografía"
+                                    Height: =180
+                                    Required: =false
+                                    Update: =attInsFoto.Attachments
+                                    Width: =Parent.Width
+                                    X: =0
+                                    Y: =0
+                                  Children:
+                                    - dckInsFoto:
+                                        Control: Label@2.5.1
+                                        MetadataKey: FieldName
+                                        Properties:
+                                          Color: =RGBA(110, 110, 110, 1)
+                                          Height: =36
+                                          Size: =9
+                                          Text: ="Fotografía. Para cambiarla, quite la actual con la X y adjunte la nueva."
+                                          Width: =Parent.Width
+                                    - attInsFoto:
+                                        Control: Attachments@2.3.0
+                                        MetadataKey: FieldValue
+                                        Properties:
+                                          DisplayMode: =Parent.DisplayMode
+                                          Height: =110
+                                          ItemColor: =RGBA(255, 255, 255, 1)
+                                          ItemFill: =RGBA(192, 0, 0, 1)
+                                          Items: =Parent.Default
+                                          MaxAttachments: =1
+                                          Width: =Parent.Width
+                                          Y: =40
+                                    - errInsFoto:
+                                        Control: Label@2.5.1
+                                        MetadataKey: ErrorMessage
+                                        Properties:
+                                          Color: =RGBA(168, 0, 0, 1)
+                                          Height: =20
+                                          Size: =9
+                                          Text: =Parent.Error
+                                          Width: =Parent.Width
+                                          Y: =152
+                  - conInsEditBtns:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        Fill: =RGBA(248, 248, 248, 1)
+                        FillPortions: =0
+                        Height: =60
+                        LayoutAlignItems: =LayoutAlignItems.Center
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutGap: =10
+                        LayoutJustifyContent: =LayoutJustifyContent.End
+                        PaddingLeft: =16
+                        PaddingRight: =16
+                      Children:
+                        - btnInsEditCancelar:
+                            Control: Classic/Button@2.2.0
+                            Properties:
+                              BorderColor: =RGBA(192, 0, 0, 1)
+                              BorderThickness: =1
+                              Color: =RGBA(192, 0, 0, 1)
+                              Fill: =RGBA(255, 255, 255, 1)
+                              HoverFill: =RGBA(250, 230, 230, 1)
+                              OnSelect: =ResetForm(frmInsFoto); Set(varInsEditEPP, false)
+                              Text: ="Cancelar"
+                              Width: =120
+                        - btnInsEditGuardar:
+                            Control: Classic/Button@2.2.0
+                            Properties:
+                              Color: =RGBA(255, 255, 255, 1)
+                              Fill: =RGBA(192, 0, 0, 1)
+                              FontWeight: =FontWeight.Bold
+                              HoverFill: =RGBA(170, 0, 0, 1)
+                              OnSelect: |-
+                                =With(
+                                    {
+                                        wOld: varInsEPP.Title,
+                                        wNew: Trim(txtInsEditArt.Text),
+                                        wDet: Trim(txtInsEditDetalle.Text),
+                                        wDup: LookUp(EPP_CATALOGO, Title = Trim(txtInsEditArt.Text)).ID
+                                    },
+                                    If(
+                                        IsBlank(wDet) || IsBlank(wNew),
+                                        Notify("Complete Descripción y Código de artículo.", NotificationType.Warning),
+                                        !IsBlank(wDup) && wDup <> varInsEPP.ID,
+                                        Notify("Ese código ya pertenece a otro EPP.", NotificationType.Warning),
+                                        IfError(
+                                            Patch(
+                                                EPP_CATALOGO,
+                                                LookUp(EPP_CATALOGO, ID = varInsEPP.ID),
+                                                {Title: wNew, Detalle: wDet}
+                                            );
+                                            If(
+                                                wNew <> wOld,
+                                                ClearCollect(colInsMover, Filter(EPP_MATRIZ, Title = wOld));
+                                                ForAll(
+                                                    colInsMover As m,
+                                                    Patch(EPP_MATRIZ, LookUp(EPP_MATRIZ, ID = m.ID), {Title: wNew})
+                                                );
+                                                UpdateIf(colMatriz, Title = wOld, {Title: wNew});
+                                                UpdateIf(colInsCod, Value = wOld, {Value: wNew})
+                                            );
+                                            UpdateIf(colInsDet, Codigo = wOld, {Codigo: wNew, Detalle: wDet});
+                                            If(
+                                                frmInsFoto.Unsaved,
+                                                SubmitForm(frmInsFoto),
+                                                Refresh(EPP_CATALOGO);
+                                                Set(varInsEditEPP, false);
+                                                Notify("EPP actualizado.", NotificationType.Success)
+                                            ),
+                                            Notify("Error al guardar: " & FirstError.Message, NotificationType.Error)
+                                        )
+                                    )
+                                )
+                              Text: ="Guardar"
+                              Width: =120
